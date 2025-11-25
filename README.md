@@ -27,7 +27,9 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 The Excel node supports the following operations:
 
-### Add Sheet
+### Sheet Operations
+
+#### Add Sheet
 Adds a new worksheet to an existing Excel workbook.
 
 **Parameters:**
@@ -35,19 +37,90 @@ Adds a new worksheet to an existing Excel workbook.
 - **Sheet Name**: Name for the new sheet (required)
 - **Sheet Contents**: JSON array containing the data to populate the sheet (required)
 
-### Delete Sheet
+#### Delete Sheet
 Removes a worksheet from an existing Excel workbook.
 
 **Parameters:**
 - **Binary Property Name**: Name of the binary property containing the Excel file (default: `data`)
 - **Sheet Name**: Name of the sheet to delete (required)
 
-### List Sheets
+#### List Sheets
 Returns a list of all sheet names in the Excel workbook.
 
 **Parameters:**
 - **Binary Property Name**: Name of the binary property containing the Excel file (default: `data`)
 - **Include Hidden Sheets**: Whether to include hidden sheets in the list (default: `false`)
+
+### Column Operations
+
+#### Add Column
+Adds a new column to an existing sheet in the Excel workbook.
+
+**Parameters:**
+- **Binary Property Name**: Name of the binary property containing the Excel file (default: `data`)
+- **Target Sheet Name**: Name of the sheet to add the column to (required)
+- **Column Name**: Name for the new column (required)
+- **Column Values**: JSON array containing values for the column, one per row (required)
+- **Column Position**: Position to insert the column, 0-based index, -1 for end (default: `-1`)
+
+**Example Column Values:**
+```json
+["Value1", "Value2", "Value3"]
+```
+
+#### Delete Column
+Removes a column from an existing sheet in the Excel workbook.
+
+**Parameters:**
+- **Binary Property Name**: Name of the binary property containing the Excel file (default: `data`)
+- **Target Sheet Name**: Name of the sheet containing the column (required)
+- **Column Name**: Name of the column to delete (required)
+
+#### Update Column
+Updates the values in an existing column.
+
+**Parameters:**
+- **Binary Property Name**: Name of the binary property containing the Excel file (default: `data`)
+- **Target Sheet Name**: Name of the sheet containing the column (required)
+- **Column Name**: Name of the column to update (required)
+- **Column Values**: JSON array containing new values for the column (required)
+
+### Row Operations
+
+#### Add Row
+Adds a new row to an existing sheet in the Excel workbook.
+
+**Parameters:**
+- **Binary Property Name**: Name of the binary property containing the Excel file (default: `data`)
+- **Target Sheet Name**: Name of the sheet to add the row to (required)
+- **Row Data**: JSON object containing the row data as key-value pairs (required)
+- **Row Position**: Position to insert the row, 0-based index, -1 for end (default: `-1`)
+
+**Example Row Data:**
+```json
+{
+  "name": "John Doe",
+  "email": "john@example.com",
+  "age": 30
+}
+```
+
+#### Delete Row
+Removes a row from an existing sheet in the Excel workbook.
+
+**Parameters:**
+- **Binary Property Name**: Name of the binary property containing the Excel file (default: `data`)
+- **Target Sheet Name**: Name of the sheet containing the row (required)
+- **Row Index**: Index of the row to delete, 0-based (excluding header row) (required)
+
+#### Update Row
+Updates the values in an existing row.
+
+**Parameters:**
+- **Binary Property Name**: Name of the binary property containing the Excel file (default: `data`)
+- **Target Sheet Name**: Name of the sheet containing the row (required)
+- **Row Index**: Index of the row to update, 0-based (excluding header row) (required)
+- **Row Data**: JSON object containing the updated row data (required)
 
 ## Compatibility
 
@@ -88,6 +161,30 @@ The Excel node expects the Excel file to be available as binary data in the inpu
 
 **Note**: When using "List Sheets" operation, the output will be JSON data containing the sheet names array, not binary data.
 
+## Testing
+
+This package includes a comprehensive test suite covering all operations.
+
+### Running Tests
+
+```bash
+# Run all tests
+pnpm test
+
+# Run tests in watch mode
+pnpm test:watch
+
+# Run tests with coverage
+pnpm test:coverage
+```
+
+### Test Coverage
+
+- **21 test cases** covering all column and row operations
+- Tests for happy paths, error conditions, and edge cases
+- Mock-based testing for isolated unit tests
+- See [TEST_DOCUMENTATION.md](./TEST_DOCUMENTATION.md) for detailed test information
+
 ## Resources
 
 * [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
@@ -96,8 +193,15 @@ The Excel node expects the Excel file to be available as binary data in the inpu
 
 ## Version History
 
-### v0.2.1
-- Current stable version
+### v0.3.0
+- **NEW**: Added column operations (Add Column, Delete Column, Update Column)
+- **NEW**: Added row operations (Add Row, Delete Row, Update Row)
+- Enhanced Excel manipulation capabilities with granular control
+- Supports column positioning and row indexing
+- All operations work with existing sheets in the workbook
+
+### v0.2.3
+- Previous stable version
 - Supports Add Sheet, Delete Sheet, and List Sheets operations
 - Uses xlsx library v0.18.5
 - Node.js 18.10+ compatibility

@@ -11,6 +11,12 @@ enum Action {
 	ADD_SHEET = 'addSheet',
 	DELETE_SHEET = 'deleteSheet',
 	LIST_SHEETS = 'listSheets',
+	ADD_COLUMN = 'addColumn',
+	DELETE_COLUMN = 'deleteColumn',
+	UPDATE_COLUMN = 'updateColumn',
+	ADD_ROW = 'addRow',
+	DELETE_ROW = 'deleteRow',
+	UPDATE_ROW = 'updateRow',
 }
 export class Excel implements INodeType {
 	description: INodeTypeDescription = {
@@ -44,6 +50,30 @@ export class Excel implements INodeType {
 					{
 						name: 'List Sheets',
 						value: Action.LIST_SHEETS,
+					},
+					{
+						name: 'Add Column',
+						value: Action.ADD_COLUMN,
+					},
+					{
+						name: 'Delete Column',
+						value: Action.DELETE_COLUMN,
+					},
+					{
+						name: 'Update Column',
+						value: Action.UPDATE_COLUMN,
+					},
+					{
+						name: 'Add Row',
+						value: Action.ADD_ROW,
+					},
+					{
+						name: 'Delete Row',
+						value: Action.DELETE_ROW,
+					},
+					{
+						name: 'Update Row',
+						value: Action.UPDATE_ROW,
 					},
 				],
 				default: 'listSheets',
@@ -90,6 +120,110 @@ export class Excel implements INodeType {
 				displayOptions: {
 					show: {
 						operation: [Action.LIST_SHEETS],
+					},
+				},
+			},
+			// Parameters for column and row operations
+			{
+				displayName: 'Target Sheet Name',
+				name: 'targetSheetName',
+				type: 'string',
+				noDataExpression: false,
+				required: true,
+				default: '',
+				description: 'Name of the sheet to perform the operation on',
+				displayOptions: {
+					show: {
+						operation: [
+							Action.ADD_COLUMN,
+							Action.DELETE_COLUMN,
+							Action.UPDATE_COLUMN,
+							Action.ADD_ROW,
+							Action.DELETE_ROW,
+							Action.UPDATE_ROW,
+						],
+					},
+				},
+			},
+			{
+				displayName: 'Column Name',
+				name: 'columnName',
+				type: 'string',
+				noDataExpression: false,
+				required: true,
+				default: '',
+				description: 'Name of the column to add, delete, or update',
+				displayOptions: {
+					show: {
+						operation: [Action.ADD_COLUMN, Action.DELETE_COLUMN, Action.UPDATE_COLUMN],
+					},
+				},
+			},
+			{
+				displayName: 'Column Values',
+				name: 'columnValues',
+				type: 'json',
+				noDataExpression: false,
+				required: true,
+				default: '[]',
+				description: 'Array of values for the column (one per row)',
+				displayOptions: {
+					show: {
+						operation: [Action.ADD_COLUMN, Action.UPDATE_COLUMN],
+					},
+				},
+			},
+			{
+				displayName: 'Column Position',
+				name: 'columnPosition',
+				type: 'number',
+				noDataExpression: false,
+				default: -1,
+				description: 'Position to insert the column (0-based index, -1 for end)',
+				displayOptions: {
+					show: {
+						operation: [Action.ADD_COLUMN],
+					},
+				},
+			},
+			{
+				displayName: 'Row Index',
+				name: 'rowIndex',
+				type: 'number',
+				noDataExpression: false,
+				required: true,
+				default: 0,
+				description: 'Index of the row to delete or update (0-based, excluding header)',
+				displayOptions: {
+					show: {
+						operation: [Action.DELETE_ROW, Action.UPDATE_ROW],
+					},
+				},
+			},
+			{
+				displayName: 'Row Data',
+				name: 'rowData',
+				type: 'json',
+				noDataExpression: false,
+				required: true,
+				default: '{}',
+				description: 'Object containing the row data (key-value pairs)',
+				displayOptions: {
+					show: {
+						operation: [Action.ADD_ROW, Action.UPDATE_ROW],
+					},
+				},
+			},
+			{
+				displayName: 'Row Position',
+				name: 'rowPosition',
+				type: 'number',
+				noDataExpression: false,
+				default: -1,
+				description: 'Position to insert the row (0-based index, -1 for end)',
+				displayOptions: {
+					show: {
+						operation: [Action.ADD_ROW],
 					},
 				},
 			},
@@ -169,6 +303,253 @@ export class Excel implements INodeType {
 					returnData.push({
 						json: {
 							sheetNames: visibleSheetNames,
+						},
+					});
+
+					break;
+				}
+				case Action.ADD_COLUMN: {
+					const targetSheetName = this.getNodeParameter('targetSheetName', i) as string;
+					const columnName = this.getNodeParameter('columnName', i) as string;
+					const columnValues = this.getNodeParameter('columnValues', i) as any[];
+					const columnPosition = this.getNodeParameter('columnPosition', i) as number;
+
+					const sheet = workbook.Sheets[targetSheetName];
+					if (!sheet) {
+						throw new NodeOperationError(
+							this.getNode(),
+							`Sheet "${targetSheetName}" not found in workbook.`,
+						);
+					}
+
+					// Convert sheet to JSON
+					const data = xlsx.utils.sheet_to_json(sheet);
+
+					// Add column to each row
+					data.forEach((row: any, index: number) => {
+						row[columnName] = columnValues[index] !== undefined ? columnValues[index] : '';
+					});
+
+					// If columnPosition is specified and valid, reorder columns
+					if (columnPosition >= 0) {
+						const reorderedData = data.map((row: any) => {
+							const keys = Object.keys(row);
+							const columnIndex = keys.indexOf(columnName);
+							if (columnIndex !== -1) {
+								keys.splice(columnIndex, 1);
+								keys.splice(columnPosition, 0, columnName);
+							}
+							const reorderedRow: any = {};
+							keys.forEach(key => {
+								reorderedRow[key] = row[key];
+							});
+							return reorderedRow;
+						});
+						workbook.Sheets[targetSheetName] = xlsx.utils.json_to_sheet(reorderedData);
+					} else {
+						workbook.Sheets[targetSheetName] = xlsx.utils.json_to_sheet(data);
+					}
+
+					returnData.push({
+						json: {},
+						binary: {
+							[binaryPropertyName]: {
+								data: xlsx.write(workbook, { type: 'buffer' }).toString('base64'),
+								mimeType,
+								fileName,
+							},
+						},
+					});
+
+					break;
+				}
+				case Action.DELETE_COLUMN: {
+					const targetSheetName = this.getNodeParameter('targetSheetName', i) as string;
+					const columnName = this.getNodeParameter('columnName', i) as string;
+
+					const sheet = workbook.Sheets[targetSheetName];
+					if (!sheet) {
+						throw new NodeOperationError(
+							this.getNode(),
+							`Sheet "${targetSheetName}" not found in workbook.`,
+						);
+					}
+
+					// Convert sheet to JSON
+					const data = xlsx.utils.sheet_to_json(sheet);
+
+					// Remove column from each row
+					data.forEach((row: any) => {
+						delete row[columnName];
+					});
+
+					workbook.Sheets[targetSheetName] = xlsx.utils.json_to_sheet(data);
+
+					returnData.push({
+						json: {},
+						binary: {
+							[binaryPropertyName]: {
+								data: xlsx.write(workbook, { type: 'buffer' }).toString('base64'),
+								mimeType,
+								fileName,
+							},
+						},
+					});
+
+					break;
+				}
+				case Action.UPDATE_COLUMN: {
+					const targetSheetName = this.getNodeParameter('targetSheetName', i) as string;
+					const columnName = this.getNodeParameter('columnName', i) as string;
+					const columnValues = this.getNodeParameter('columnValues', i) as any[];
+
+					const sheet = workbook.Sheets[targetSheetName];
+					if (!sheet) {
+						throw new NodeOperationError(
+							this.getNode(),
+							`Sheet "${targetSheetName}" not found in workbook.`,
+						);
+					}
+
+					// Convert sheet to JSON
+					const data = xlsx.utils.sheet_to_json(sheet);
+
+					// Update column values
+					data.forEach((row: any, index: number) => {
+						if (columnValues[index] !== undefined) {
+							row[columnName] = columnValues[index];
+						}
+					});
+
+					workbook.Sheets[targetSheetName] = xlsx.utils.json_to_sheet(data);
+
+					returnData.push({
+						json: {},
+						binary: {
+							[binaryPropertyName]: {
+								data: xlsx.write(workbook, { type: 'buffer' }).toString('base64'),
+								mimeType,
+								fileName,
+							},
+						},
+					});
+
+					break;
+				}
+				case Action.ADD_ROW: {
+					const targetSheetName = this.getNodeParameter('targetSheetName', i) as string;
+					const rowData = this.getNodeParameter('rowData', i) as Record<string, any>;
+					const rowPosition = this.getNodeParameter('rowPosition', i) as number;
+
+					const sheet = workbook.Sheets[targetSheetName];
+					if (!sheet) {
+						throw new NodeOperationError(
+							this.getNode(),
+							`Sheet "${targetSheetName}" not found in workbook.`,
+						);
+					}
+
+					// Convert sheet to JSON
+					const data = xlsx.utils.sheet_to_json(sheet);
+
+					// Add row at specified position
+					if (rowPosition >= 0 && rowPosition < data.length) {
+						data.splice(rowPosition, 0, rowData);
+					} else {
+						data.push(rowData);
+					}
+
+					workbook.Sheets[targetSheetName] = xlsx.utils.json_to_sheet(data);
+
+					returnData.push({
+						json: {},
+						binary: {
+							[binaryPropertyName]: {
+								data: xlsx.write(workbook, { type: 'buffer' }).toString('base64'),
+								mimeType,
+								fileName,
+							},
+						},
+					});
+
+					break;
+				}
+				case Action.DELETE_ROW: {
+					const targetSheetName = this.getNodeParameter('targetSheetName', i) as string;
+					const rowIndex = this.getNodeParameter('rowIndex', i) as number;
+
+					const sheet = workbook.Sheets[targetSheetName];
+					if (!sheet) {
+						throw new NodeOperationError(
+							this.getNode(),
+							`Sheet "${targetSheetName}" not found in workbook.`,
+						);
+					}
+
+					// Convert sheet to JSON
+					const data = xlsx.utils.sheet_to_json(sheet);
+
+					// Delete row at specified index
+					if (rowIndex >= 0 && rowIndex < data.length) {
+						data.splice(rowIndex, 1);
+					} else {
+						throw new NodeOperationError(
+							this.getNode(),
+							`Row index ${rowIndex} is out of bounds. Sheet has ${data.length} rows.`,
+						);
+					}
+
+					workbook.Sheets[targetSheetName] = xlsx.utils.json_to_sheet(data);
+
+					returnData.push({
+						json: {},
+						binary: {
+							[binaryPropertyName]: {
+								data: xlsx.write(workbook, { type: 'buffer' }).toString('base64'),
+								mimeType,
+								fileName,
+							},
+						},
+					});
+
+					break;
+				}
+				case Action.UPDATE_ROW: {
+					const targetSheetName = this.getNodeParameter('targetSheetName', i) as string;
+					const rowIndex = this.getNodeParameter('rowIndex', i) as number;
+					const rowData = this.getNodeParameter('rowData', i) as Record<string, any>;
+
+					const sheet = workbook.Sheets[targetSheetName];
+					if (!sheet) {
+						throw new NodeOperationError(
+							this.getNode(),
+							`Sheet "${targetSheetName}" not found in workbook.`,
+						);
+					}
+
+					// Convert sheet to JSON
+					const data = xlsx.utils.sheet_to_json(sheet);
+
+					// Update row at specified index
+					if (rowIndex >= 0 && rowIndex < data.length) {
+						data[rowIndex] = { ...(data[rowIndex] as Record<string, any>), ...rowData };
+					} else {
+						throw new NodeOperationError(
+							this.getNode(),
+							`Row index ${rowIndex} is out of bounds. Sheet has ${data.length} rows.`,
+						);
+					}
+
+					workbook.Sheets[targetSheetName] = xlsx.utils.json_to_sheet(data);
+
+					returnData.push({
+						json: {},
+						binary: {
+							[binaryPropertyName]: {
+								data: xlsx.write(workbook, { type: 'buffer' }).toString('base64'),
+								mimeType,
+								fileName,
+							},
 						},
 					});
 
