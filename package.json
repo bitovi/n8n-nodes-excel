@@ -1,7 +1,7 @@
 {
   "name": "@bitovi/n8n-nodes-excel",
-  "version": "0.2.3",
-  "description": "N8N node to work with Excel files",
+  "version": "0.3.0",
+  "description": "N8N node to work with Excel files - now with column and row operations",
   "keywords": [
     "n8n-community-node-package"
   ],
@@ -28,6 +28,9 @@
     "format": "prettier nodes --write",
     "lint": "eslint nodes package.json",
     "lintfix": "eslint nodes package.json --fix",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
     "prepublishOnly": "pnpm build && pnpm lint -c .eslintrc.prepublish.js nodes package.json",
     "copy": "rm -rf /Users/roye/.n8n/custom && mkdir /Users/roye/.n8n/custom && cp -R ./dist/nodes/. /Users/roye/.n8n/custom/"
   },
@@ -41,12 +44,16 @@
     ]
   },
   "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.10.1",
     "@typescript-eslint/parser": "^7.15.0",
     "eslint": "^8.56.0",
     "eslint-plugin-n8n-nodes-base": "^1.16.1",
     "gulp": "^4.0.2",
+    "jest": "^30.2.0",
     "n8n-workflow": "*",
     "prettier": "^3.3.2",
+    "ts-jest": "^29.4.5",
     "typescript": "^5.5.3"
   },
   "peerDependencies": {
